@@ -1,19 +1,48 @@
 name: Deploy Westley Labs Travel
 on:
+  pull_request:
+  merge_group:
   push:
     branches: [main]
+    paths-ignore:
+      - .github/workflows/deploy-travel.yml
   workflow_dispatch:
-
-concurrency:
-  group: westley-labs-travel-production
-  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
+  verify:
+    name: Travel CI
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check changed lines
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: git diff --check "$BASE_SHA" HEAD
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run test:run
+      - run: npm run build:travel
+        env:
+          VITE_API_BASE_URL: https://gubbu-api.westleylabs.com
+          VITE_MAIN_ORIGIN: https://gubbu.westleylabs.com
+      - run: test -s dist-travel/index.html && test -s dist-travel/staticwebapp.config.json
+
   travel:
-    if: github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    concurrency:
+      group: westley-labs-travel-production
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
