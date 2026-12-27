@@ -1,9 +1,22 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { readFileSync } from 'node:fs'
+import { parseFrontmatter, publicFeed } from './scripts/public-feed.js'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
   plugins: [react(), {
+    // The eager markdown glob must not embed unpublished articles in client bundles.
+    name: 'published-articles',
+    enforce: 'pre',
+    load(id) {
+      const [file, query] = id.split('?');
+      const match = file.match(/\/src\/content\/([^/]+)\.md$/);
+      if (!match || !new URLSearchParams(query).has('raw')) return null;
+      const meta = parseFrontmatter(readFileSync(file, 'utf8'));
+      return publicFeed([[match[1], meta]])[match[1]] ? null : 'export default null;';
+    },
+  }, {
     name: 'travel-title',
     transformIndexHtml(html) {
       return mode === 'travel' ? html.replace('Gubbu | AI Assistant by Westley Labs', 'Westley Labs Travel | Destinations, flights and hotels') : html;
