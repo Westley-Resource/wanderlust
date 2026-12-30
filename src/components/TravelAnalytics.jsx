@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { articleCampaign } from '../utils/campaign';
 import { useLocation } from 'react-router-dom';
 import { PARTNER_CONSENT_KEY, revokePartnerScripts } from '../utils/partnerScripts';
 import { isAssistant, travelBuild } from '../services';
@@ -21,7 +22,8 @@ async function initialize() {
 }
 
 export function TravelAnalytics() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const campaign = travelBuild && articleCampaign(pathname, search);
   const showPartnerConsent = travelBuild || !isAssistant(pathname);
   const analyticsEnabled = travelBuild && Boolean(connectionString);
   const [consent, setConsent] = useState(() => localStorage.getItem('travel-metrics'));
@@ -33,13 +35,14 @@ export function TravelAnalytics() {
     insights.then(client => {
       const section = ['blog', 'destinations', 'flights', 'hotels', 'deals'].includes(pathname.split('/')[1])
         ? pathname.split('/')[1] : 'other';
-      if (active) client.trackEvent({ name: 'TravelVisit' }, { section });
+      if (active) client.trackEvent({ name: 'TravelVisit' }, campaign ? { section, campaign } : { section });
     }).catch(() => { insights = undefined; });
     return () => { active = false; };
-  }, [pathname, consent, analyticsEnabled]);
+  }, [pathname, consent, analyticsEnabled, campaign]);
   function choose(value) {
     localStorage.setItem('travel-metrics', value);
     setConsent(value);
+    window.dispatchEvent(new Event('travel-metrics-change'));
   }
   function choosePartners(value) {
     const wasAllowed = localStorage.getItem(PARTNER_CONSENT_KEY) === 'yes';
@@ -59,9 +62,9 @@ export function TravelAnalytics() {
     </button> : <>Allow optional booking partner widgets to load third-party content?
       <button className="mx-3 underline" onClick={() => choosePartners('yes')}>Allow</button>
       <button className="underline" onClick={() => choosePartners('no')}>Decline</button></>}</div>}
-    {analyticsEnabled && <div>{consent ? <button className="underline" onClick={() => choose(consent === 'yes' ? 'no' : 'yes')}>
+    {(analyticsEnabled || campaign) && <div>{consent ? <button className="underline" onClick={() => choose(consent === 'yes' ? 'no' : 'yes')}>
       {consent === 'yes' ? 'Turn off travel analytics' : 'Allow travel analytics'}
-    </button> : <>Allow Westley Labs to count travel page visits with Microsoft Application Insights?
+    </button> : <>Allow Westley Labs to measure Travel visits and affiliate clicks by campaign?
       <button className="mx-3 underline" onClick={() => choose('yes')}>Allow</button>
       <button className="underline" onClick={() => choose('no')}>Decline</button></>}</div>}
   </aside>;

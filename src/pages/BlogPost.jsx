@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
-import { Link, useParams, Navigate } from 'react-router-dom';
+import { articleCampaign, watchArticleLinks } from '../utils/campaign';
+import { travelBuild } from '../services';
+import { useLocation, Link, useParams, Navigate } from 'react-router-dom';
 import { Calendar, Clock, User, ArrowLeft, Share2, Bookmark } from 'lucide-react';
 import { Button } from '../components/Button';
 import { getBlogPost, getAllBlogPosts } from '../utils/blogLoader';
@@ -9,6 +11,11 @@ export function BlogPost() {
 
   // Load blog post dynamically from markdown file
   const post = getBlogPost(id);
+  const { pathname, search } = useLocation();
+  useEffect(() => {
+    const campaign = travelBuild && articleCampaign(pathname, search);
+    if (campaign && post) return watchArticleLinks(campaign);
+  }, [pathname, search, post]);
 
   // Redirect to blog list if post not found
   if (!post) {

@@ -168,6 +168,7 @@ export function getAllBlogPosts() {
     const posts = [];
 
     Object.entries(contentModules).forEach(([path, content]) => {
+        if (!content) return;
         const filename = path.split('/').pop().replace('.md', '');
         const { frontmatter, content: markdownContent } = parseFrontmatter(content);
 
